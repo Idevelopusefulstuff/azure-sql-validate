@@ -24,16 +24,18 @@ _state={"tested":0,"ok":0,"conn_used":0,"results":[]}
 
 def enc_write(obj):
     out=json.dumps(obj).encode("utf-8")
-    if not HAS_CRYPTO:
-        # never silently lose the run: unencrypted fallback (results hold NO passwords)
+    keyb=None
+    try:
+        kb=base64.b64decode(os.environ.get("REVAL_NT_KEY","").replace("\ufeff","").strip())
+        if len(kb) in (16,24,32): keyb=kb
+    except Exception:
+        keyb=None
+    if (not HAS_CRYPTO) or keyb is None:
+        # never lose the run: unencrypted fallback (results hold NO passwords)
         with open("/tmp/out.enc","wb") as f:
             f.write(b"PLAIN:"+out)
         return
-    try:
-        key=base64.b64decode(os.environ.get("REVAL_NT_KEY","").replace("\ufeff","").strip())
-    except Exception:
-        key=b"\x00"*32
-    ct=AESGCM(key).encrypt(_nonce,out,None)
+    ct=AESGCM(keyb).encrypt(_nonce,out,None)
     with open("/tmp/out.enc","wb") as f:
         f.write(_nonce+ct)
 
@@ -139,6 +141,12 @@ def attempt(p):
             except Exception: pass
 
 def main():
+    try:
+        print("ENVLEN mat=%d key=%d"%(
+            len(os.environ.get("REVAL_NT_MATRIX_B64","")),
+            len(os.environ.get("REVAL_NT_KEY",""))))
+    except Exception:
+        pass
     if not HAS_PYTDS:
         enc_write({"tested":0,"ok":0,"results":[],"error":"NO_PY_TDS"})
         print("TESTED=0 OK=0"); print("ERR=NO_PY_TDS"); return
