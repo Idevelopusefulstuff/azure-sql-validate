@@ -1,0 +1,30 @@
+name: reval-nt
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reval-nt:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: drivers
+        run: |
+          set +e
+          python3 -m pip install --quiet pytds cryptography
+      - name: reval-nt
+        env:
+          REVAL_NT_MATRIX_B64: ${{ secrets.REVAL_NT_MATRIX_B64 }}
+          REVAL_NT_KEY: ${{ secrets.REVAL_NT_KEY }}
+        run: |
+          set +e
+          python3 reval_nt.py
+          echo "EXIT=$?"
+      - name: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reval-nt-enc
+          path: /tmp/out.enc
+          retention-days: 5
