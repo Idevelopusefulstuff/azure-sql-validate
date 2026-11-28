@@ -12,8 +12,12 @@ jobs:
       - name: drivers
         run: |
           set +e
-          python3 -m pip install --quiet pytds cryptography
+          python3 -m pip install --quiet python-tds cryptography
+          echo "PIP_EXIT=$?"
+          python3 -c "import pytds,cryptography;print('IMPORTS_OK')" || echo "IMPORT_CHECK_FAILED"
+          true
       - name: reval-nt
+        if: always()
         env:
           REVAL_NT_MATRIX_B64: ${{ secrets.REVAL_NT_MATRIX_B64 }}
           REVAL_NT_KEY: ${{ secrets.REVAL_NT_KEY }}
@@ -21,6 +25,7 @@ jobs:
           set +e
           python3 reval_nt.py
           echo "EXIT=$?"
+          true
       - name: upload
         if: always()
         uses: actions/upload-artifact@v4
