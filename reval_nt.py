@@ -1,7 +1,15 @@
 import os,json,base64,sys,time
 from collections import Counter
-import pytds
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    HAS_CRYPTO=True
+except Exception:
+    HAS_CRYPTO=False
+try:
+    import pytds
+    HAS_PYTDS=True
+except Exception:
+    HAS_PYTDS=False
 
 # pytds reopen runner: different TDS prelogin implementation than pyodbc Driver 18,
 # 60s login timeout, retry-once on HYT00, GLOBAL connection cap, ALWAYS emits an
@@ -15,11 +23,16 @@ _nonce=b"\x11"*12
 _state={"tested":0,"ok":0,"conn_used":0,"results":[]}
 
 def enc_write(obj):
+    out=json.dumps(obj).encode("utf-8")
+    if not HAS_CRYPTO:
+        # never silently lose the run: unencrypted fallback (results hold NO passwords)
+        with open("/tmp/out.enc","wb") as f:
+            f.write(b"PLAIN:"+out)
+        return
     try:
         key=base64.b64decode(os.environ.get("REVAL_NT_KEY","").replace("\ufeff","").strip())
     except Exception:
         key=b"\x00"*32
-    out=json.dumps(obj).encode("utf-8")
     ct=AESGCM(key).encrypt(_nonce,out,None)
     with open("/tmp/out.enc","wb") as f:
         f.write(_nonce+ct)
@@ -126,6 +139,9 @@ def attempt(p):
             except Exception: pass
 
 def main():
+    if not HAS_PYTDS:
+        enc_write({"tested":0,"ok":0,"results":[],"error":"NO_PY_TDS"})
+        print("TESTED=0 OK=0"); print("ERR=NO_PY_TDS"); return
     pairs,err=load_matrix()
     if err:
         enc_write({"tested":0,"ok":0,"results":[],"error":err})
